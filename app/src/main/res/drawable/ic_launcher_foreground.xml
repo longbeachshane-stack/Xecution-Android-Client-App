@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left-top white chevron tapering down-left (66dp safe zone centered in 108dp) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M29,31 L42,31 L52,43 L26,75 L41,49 L29,31 Z" />
+    <!-- Diagonal Execution Blue (#007BFF) slash bottom-left to top-right -->
+    <path
+        android:fillColor="#007BFF"
+        android:pathData="M34,77 L69,31 L82,31 L47,77 Z" />
+    <!-- Bottom-right white chevron wedge -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M59,64 L66,55 L82,77 L68,77 Z" />
+</vector>

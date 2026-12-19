@@ -1,0 +1,309 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+        data.role in ['operator', 'admin'] &&
+        data.selectedModel in ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'] &&
+        data.safetyLevel in ['STRICT', 'BALANCED', 'AUTONOMOUS'] &&
+        data.emergencyStop is bool &&
+        data.rateLimitPerMin is int && data.rateLimitPerMin >= 1 && data.rateLimitPerMin <= 120 &&
+        data.darkAccent in ['CYAN', 'EMERALD', 'VIOLET', 'AMBER'] &&
+        data.notificationsEnabled is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAgent(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 100 &&
+        data.systemPrompt is string && data.systemPrompt.size() <= 1500 &&
+        data.status in ['ACTIVE', 'PAUSED', 'IDLE'] &&
+        isBoundedStringList(data.tools, 12) &&
+        isBoundedStringList(data.permissions, 12) &&
+        data.accentHex is string && data.accentHex.size() >= 4 && data.accentHex.size() <= 9 &&
+        data.modelOverride is string && data.modelOverride.size() <= 60 &&
+        data.tasksHandled is int && data.tasksHandled >= 0 && data.tasksHandled <= 1000000 &&
+        data.successRate is int && data.successRate >= 0 && data.successRate <= 100 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExecutionTask(data, userId) {
+      return data.userId == userId &&
+        data.command is string && data.command.size() >= 1 && data.command.size() <= 1000 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 60 &&
+        data.agentId is string && data.agentId.size() <= 128 &&
+        data.status in ['PENDING', 'AWAITING_APPROVAL', 'RUNNING', 'PAUSED', 'COMPLETED', 'FAILED', 'CANCELLED'] &&
+        data.riskLevel in ['LOW', 'MEDIUM', 'HIGH'] &&
+        data.progress is int && data.progress >= 0 && data.progress <= 100 &&
+        isBoundedStringList(data.planSteps, 15) &&
+        isBoundedStringList(data.logs, 80) &&
+        data.resultSummary is string && data.resultSummary.size() <= 2000 &&
+        data.modelUsed is string && data.modelUsed.size() <= 60 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkflow(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.trigger is string && data.trigger.size() >= 1 && data.trigger.size() <= 100 &&
+        data.schedule is string && data.schedule.size() >= 1 && data.schedule.size() <= 100 &&
+        data.status in ['ACTIVE', 'PAUSED', 'DRAFT'] &&
+        isBoundedStringList(data.steps, 20) &&
+        data.runCount is int && data.runCount >= 0 && data.runCount <= 1000000 &&
+        data.lastRunLabel is string && data.lastRunLabel.size() <= 60 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidApprovalItem(data, userId) {
+      return data.userId == userId &&
+        data.taskId is string && data.taskId.size() >= 1 && data.taskId.size() <= 128 &&
+        data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 120 &&
+        data.actionDescription is string && data.actionDescription.size() >= 1 && data.actionDescription.size() <= 500 &&
+        data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 60 &&
+        data.riskLevel in ['LOW', 'MEDIUM', 'HIGH'] &&
+        data.scopeRequested is string && data.scopeRequested.size() >= 1 && data.scopeRequested.size() <= 120 &&
+        data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+        data.decisionNote is string && data.decisionNote.size() <= 300 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId == userId &&
+        data.senderRole in ['user', 'model', 'system'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 8000 &&
+        data.modelUsed is string && data.modelUsed.size() <= 60 &&
+        data.taskId is string && data.taskId.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDataFile(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 100 &&
+        data.sizeLabel is string && data.sizeLabel.size() >= 1 && data.sizeLabel.size() <= 40 &&
+        data.category in ['REPORT', 'DATASET', 'CONFIG', 'LOG', 'MEDIA'] &&
+        data.sourceAgent is string && data.sourceAgent.size() <= 60 &&
+        data.previewSnippet is string && data.previewSnippet.size() <= 1000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+        data.severity in ['INFO', 'SUCCESS', 'WARNING', 'CRITICAL'] &&
+        data.category in ['EXECUTION', 'APPROVAL', 'SECURITY', 'SYSTEM', 'AGENT'] &&
+        data.readFlag is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.userId == userId &&
+        data.actor is string && data.actor.size() >= 1 && data.actor.size() <= 80 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
+        data.target is string && data.target.size() >= 1 && data.target.size() <= 160 &&
+        data.detail is string && data.detail.size() <= 500 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // User profile & settings (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'role', 'selectedModel', 'safetyLevel', 'emergencyStop', 'rateLimitPerMin', 'darkAccent', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'role', 'selectedModel', 'safetyLevel', 'emergencyStop', 'rateLimitPerMin', 'darkAccent', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+        incoming().role == 'operator' &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'selectedModel', 'safetyLevel', 'emergencyStop', 'rateLimitPerMin', 'darkAccent', 'notificationsEnabled', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // AI Agents
+      match /agents/{agentId} {
+        allow get: if isOwner(userId) && isValidId(agentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(agentId) &&
+          incoming().keys().hasAll(['userId', 'name', 'role', 'systemPrompt', 'status', 'tools', 'permissions', 'accentHex', 'modelOverride', 'tasksHandled', 'successRate', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'role', 'systemPrompt', 'status', 'tools', 'permissions', 'accentHex', 'modelOverride', 'tasksHandled', 'successRate', 'createdAt', 'updatedAt']) &&
+          isValidAgent(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(agentId) &&
+          isValidAgent(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'systemPrompt', 'status', 'tools', 'permissions', 'accentHex', 'modelOverride', 'tasksHandled', 'successRate', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(agentId);
+      }
+
+      // Execution Tasks
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(taskId) &&
+          incoming().keys().hasAll(['userId', 'command', 'title', 'agentName', 'agentId', 'status', 'riskLevel', 'progress', 'planSteps', 'logs', 'resultSummary', 'modelUsed', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'command', 'title', 'agentName', 'agentId', 'status', 'riskLevel', 'progress', 'planSteps', 'logs', 'resultSummary', 'modelUsed', 'createdAt', 'updatedAt']) &&
+          isValidExecutionTask(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(taskId) &&
+          isValidExecutionTask(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'progress', 'planSteps', 'logs', 'resultSummary', 'modelUsed', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      // Workflows / Automations
+      match /workflows/{workflowId} {
+        allow get: if isOwner(userId) && isValidId(workflowId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(workflowId) &&
+          incoming().keys().hasAll(['userId', 'name', 'description', 'trigger', 'schedule', 'status', 'steps', 'runCount', 'lastRunLabel', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'description', 'trigger', 'schedule', 'status', 'steps', 'runCount', 'lastRunLabel', 'createdAt', 'updatedAt']) &&
+          isValidWorkflow(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(workflowId) &&
+          isValidWorkflow(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'trigger', 'schedule', 'status', 'steps', 'runCount', 'lastRunLabel', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(workflowId);
+      }
+
+      // Human-in-the-loop Approvals (terminal state locking on APPROVED/REJECTED)
+      match /approvals/{approvalId} {
+        allow get: if isOwner(userId) && isValidId(approvalId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(approvalId) &&
+          incoming().keys().hasAll(['userId', 'taskId', 'taskTitle', 'actionDescription', 'agentName', 'riskLevel', 'scopeRequested', 'status', 'decisionNote', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'taskId', 'taskTitle', 'actionDescription', 'agentName', 'riskLevel', 'scopeRequested', 'status', 'decisionNote', 'createdAt', 'updatedAt']) &&
+          incoming().status == 'PENDING' &&
+          isValidApprovalItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(approvalId) &&
+          isValidApprovalItem(incoming(), userId) &&
+          existing().status == 'PENDING' &&
+          incoming().status in ['APPROVED', 'REJECTED'] &&
+          incoming().userId == existing().userId &&
+          incoming().taskId == existing().taskId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decisionNote', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(approvalId);
+      }
+
+      // Multi-turn Chat Messages
+      match /messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(messageId) &&
+          incoming().keys().hasAll(['userId', 'senderRole', 'text', 'modelUsed', 'taskId', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'senderRole', 'text', 'modelUsed', 'taskId', 'createdAt', 'updatedAt']) &&
+          isValidChatMessage(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(messageId) &&
+          isValidChatMessage(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().senderRole == existing().senderRole &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['text', 'modelUsed', 'taskId', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      // Files / Data Artifacts
+      match /files/{fileId} {
+        allow get: if isOwner(userId) && isValidId(fileId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(fileId) &&
+          incoming().keys().hasAll(['userId', 'name', 'mimeType', 'sizeLabel', 'category', 'sourceAgent', 'previewSnippet', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'mimeType', 'sizeLabel', 'category', 'sourceAgent', 'previewSnippet', 'createdAt', 'updatedAt']) &&
+          isValidDataFile(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(fileId) &&
+          isValidDataFile(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'previewSnippet', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(fileId);
+      }
+
+      // Notifications
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(notificationId) &&
+          incoming().keys().hasAll(['userId', 'title', 'message', 'severity', 'category', 'readFlag', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'message', 'severity', 'category', 'readFlag', 'createdAt', 'updatedAt']) &&
+          isValidNotification(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(notificationId) &&
+          isValidNotification(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['readFlag', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+
+      // Immutable Audit Logs (append-only)
+      match /auditLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+          incoming().keys().hasAll(['userId', 'actor', 'action', 'target', 'detail', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'actor', 'action', 'target', 'detail', 'createdAt']) &&
+          isValidAuditLog(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+    }
+  }
+}

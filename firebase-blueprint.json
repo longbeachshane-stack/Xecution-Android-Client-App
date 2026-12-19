@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated operator profile, safety controls, and preferences",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "displayName": { "type": "string", "description": "Operator display name" },
+        "email": { "type": "string", "description": "Operator email (owner-isolated PII)" },
+        "role": { "type": "string", "enum": ["operator", "admin"], "description": "RBAC role locked to operator on client creation" },
+        "selectedModel": { "type": "string", "enum": ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash"], "description": "Default Gemini model for AI execution" },
+        "safetyLevel": { "type": "string", "enum": ["STRICT", "BALANCED", "AUTONOMOUS"], "description": "Human-in-the-loop safety guardrail tier" },
+        "emergencyStop": { "type": "boolean", "description": "Global Pause All / Emergency Stop kill switch" },
+        "rateLimitPerMin": { "type": "integer", "description": "Command execution rate limit per minute" },
+        "darkAccent": { "type": "string", "enum": ["CYAN", "EMERALD", "VIOLET", "AMBER"], "description": "Selected neon accent theme" },
+        "notificationsEnabled": { "type": "boolean", "description": "Whether in-app telemetry alerts are enabled" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "displayName", "role", "selectedModel", "safetyLevel", "emergencyStop", "rateLimitPerMin", "darkAccent", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "Agent": {
+      "title": "Agent",
+      "description": "Configurable AI agent with role, tools, and scoped permissions",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "systemPrompt": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED", "IDLE"] },
+        "tools": { "type": "array" },
+        "permissions": { "type": "array" },
+        "accentHex": { "type": "string" },
+        "modelOverride": { "type": "string" },
+        "tasksHandled": { "type": "integer" },
+        "successRate": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "role", "systemPrompt", "status", "tools", "permissions", "accentHex", "modelOverride", "tasksHandled", "successRate", "createdAt", "updatedAt"]
+    },
+    "ExecutionTask": {
+      "title": "ExecutionTask",
+      "description": "Command task moving through plan, approval, execution queue, and summary",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "command": { "type": "string" },
+        "title": { "type": "string" },
+        "agentName": { "type": "string" },
+        "agentId": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "AWAITING_APPROVAL", "RUNNING", "PAUSED", "COMPLETED", "FAILED", "CANCELLED"] },
+        "riskLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "progress": { "type": "integer" },
+        "planSteps": { "type": "array" },
+        "logs": { "type": "array" },
+        "resultSummary": { "type": "string" },
+        "modelUsed": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "command", "title", "agentName", "agentId", "status", "riskLevel", "progress", "planSteps", "logs", "resultSummary", "modelUsed", "createdAt", "updatedAt"]
+    },
+    "Workflow": {
+      "title": "Workflow",
+      "description": "Visual multi-step automation workflow with triggers and schedule",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "trigger": { "type": "string" },
+        "schedule": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED", "DRAFT"] },
+        "steps": { "type": "array" },
+        "runCount": { "type": "integer" },
+        "lastRunLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "description", "trigger", "schedule", "status", "steps", "runCount", "lastRunLabel", "createdAt", "updatedAt"]
+    },
+    "ApprovalItem": {
+      "title": "ApprovalItem",
+      "description": "Human-in-the-loop approval gate for sensitive or destructive actions",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "taskId": { "type": "string" },
+        "taskTitle": { "type": "string" },
+        "actionDescription": { "type": "string" },
+        "agentName": { "type": "string" },
+        "riskLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "scopeRequested": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "decisionNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "taskId", "taskTitle", "actionDescription", "agentName", "riskLevel", "scopeRequested", "status", "decisionNote", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Persistent multi-turn Gemini command thread message",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["user", "model", "system"] },
+        "text": { "type": "string" },
+        "modelUsed": { "type": "string" },
+        "taskId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "senderRole", "text", "modelUsed", "taskId", "createdAt", "updatedAt"]
+    },
+    "DataFileItem": {
+      "title": "DataFileItem",
+      "description": "Metadata and preview snippet for files, reports, and datasets",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "sizeLabel": { "type": "string" },
+        "category": { "type": "string", "enum": ["REPORT", "DATASET", "CONFIG", "LOG", "MEDIA"] },
+        "sourceAgent": { "type": "string" },
+        "previewSnippet": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "mimeType", "sizeLabel", "category", "sourceAgent", "previewSnippet", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Real-time system alerts and execution notifications",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "severity": { "type": "string", "enum": ["INFO", "SUCCESS", "WARNING", "CRITICAL"] },
+        "category": { "type": "string", "enum": ["EXECUTION", "APPROVAL", "SECURITY", "SYSTEM", "AGENT"] },
+        "readFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "severity", "category", "readFlag", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable activity and security audit record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "actor": { "type": "string" },
+        "action": { "type": "string" },
+        "target": { "type": "string" },
+        "detail": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "actor", "action", "target", "detail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Owner-isolated operator profile and safety configuration"
+    },
+    "/users/{userId}/agents/{agentId}": {
+      "schema": { "$ref": "Agent" },
+      "description": "User-owned AI agents with scoped tools and permissions"
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "ExecutionTask" },
+      "description": "User-owned execution queue tasks with plans and logs"
+    },
+    "/users/{userId}/workflows/{workflowId}": {
+      "schema": { "$ref": "Workflow" },
+      "description": "User-owned automated workflows"
+    },
+    "/users/{userId}/approvals/{approvalId}": {
+      "schema": { "$ref": "ApprovalItem" },
+      "description": "User-owned human-in-the-loop approval requests"
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "ChatMessage" },
+      "description": "User-owned multi-turn Gemini command chat history"
+    },
+    "/users/{userId}/files/{fileId}": {
+      "schema": { "$ref": "DataFileItem" },
+      "description": "User-owned file and dataset metadata"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "NotificationItem" },
+      "description": "User-owned notification feed"
+    },
+    "/users/{userId}/auditLogs/{logId}": {
+      "schema": { "$ref": "AuditLog" },
+      "description": "Append-only user activity audit log"
+    }
+  }
+}

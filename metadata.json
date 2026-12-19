@@ -1,0 +1,6 @@
+{
+  "name": "XECUTION",
+  "description": "Futuristic AI command center for natural-language planning, approvals, agent orchestration, and live workflow execution.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
